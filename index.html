@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>주보 양식</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="jubo.css">
+</head>
+<body>
+<div id="app">
+<aside id="side">
+<h1>주보 입력</h1>
+<p>입력하면 오른쪽 주보에 바로 반영돼요. 내용은 이 브라우저에 자동 저장됩니다.</p>
+<div class="bar"><button id="pr">인쇄 / PDF</button><button class="g" id="rs">예시로 초기화</button></div>
+<div id="form"></div>
+</aside>
+<main id="view"><div id="pages"></div></main>
+</div>
+<script>
+// ---- 입력 항목: [키, 이름, 종류(t 한 줄 / a 여러 줄 / d 날짜), 기본값]  '#'는 구역 제목
+const F=[
+['#','공통'],
+['date','주일 날짜','d','2026-11-22'],
+['sun','주일 명칭','t','왕이신 그리스도 주일'],
+['#','1면 · 주일예배 순서'],
+['preacher','인도 및 설교','t','○○○ 목사'],
+['call','예배로 부름','t','시편 29:1~2, 11 | 송영'],
+['praise1','경배찬양','t','38장(예수 우리 왕이여)'],
+['atone','속죄의 말씀','t','시편 85:1~2, 9'],
+['gloria','영광송','t','27장(빛나고 높은 보좌와)'],
+['pray1','기도 1부','t','○○○ 안수집사'],
+['pray2','기도 2부','t','○○○ 장로'],
+['word','하나님 말씀(본문)','t','사도행전 20:17~38'],
+['wordPage','본문 면수','t','신약 223면'],
+['choir','찬양(2부)','t','시온찬양대'],
+['title','설교 제목','t','바울의 세 번째 전도여행'],
+['thanks','감사찬양','t','320장(나의 죄를 정케 하사)'],
+['offer','봉헌','t','317장(내 주 예수 주신 은혜 / 1,5절)'],
+['hope','소망의 찬양','t','430장(주와 같이 길 가는 것 / 1,3절)'],
+['nextWord','다음 주 말씀','t','사 9:1~7 (흑암의 땅에 큰 빛이)'],
+['#','1면 · 주일3부 / 수요 / 금요'],
+['s3note','3부 안내문','t','청년예배(온 교우가 함께합니다)'],
+['s3text','3부 본문','t','로마서 8:17~25'],
+['s3title','3부 설교 제목','t','성령으로 탄식하고 성령으로 기뻐하라'],
+['s3who','3부 설교자','t','○○○ 전도사'],
+['wePray','수요 기도','t','○○○ 권사'],
+['weText','수요 본문','t','사무엘상 2:1~11'],
+['weSong','수요 찬가','t','한나의 찬가'],
+['weLead','수요 인도','t','○○○ 목사'],
+['fiPraise','금요 찬양인도','t','○○○ 전도사'],
+['fiText','금요 본문','t','요한복음 16:23~24'],
+['fiTitle','금요 설교 제목','t','기도의 회복'],
+['fiLead','금요 인도','t','○○○ 목사'],
+['#','2면 · 말씀묵상 / 기도 / 나눔'],
+['med','말씀묵상 (월~토, 한 줄에 하루)','a','시 74:12~23\n시 75:1~10\n시 76:1~12\n시 77:1~10\n시 77:11~20\n시 78:1~11'],
+['theme','주간 기도제목 한 줄','t','주 예수님께서 주신 사명을 온 마음 다해 완수하게 하소서.'],
+['readLine','본문 낭독 안내','t','사도행전 20장 17~38절'],
+['q2','목자의 질문','t','바울의 인생 목표는 무엇인 것 같습니까? 나의 인생 목표는 무엇입니까?'],
+['bible','성경통독 (주일~다음 주일, 8줄)','a','행 18:23~19\n고전 1~4\n고전 5~8\n고전 9~11\n고전 12~14\n고전 15~16\n고후 1~4\n고후 5~9'],
+['verseRef','새길 말씀 장절','t','사도행전 20:24'],
+['verse','새길 말씀 본문','a','내가 달려갈 길과 주 예수께 받은 사명 곧 하나님의 은혜의 복음을 증언하는 일을 마치려 함에는 나의 생명조차 조금도 귀한 것으로 여기지 아니하노라'],
+['#','3면 · 일정 / 섬김이 / 봉헌'],
+['sched','교회 일정 (한 줄에 "날짜|내용")','a','11/22(주일)|왕이신 그리스도 주일\n11/22(주일)|기관장회의(날짜 변경했음)\n11/22(주일)|각 기관 총회(일부 기관)\n11/29(주일)|대림절 첫 번째 주일\n11/29(주일)|각 기관 총회(나머지 기관)\n12/6(주일)|온세대예배\n12/6(주일)|여전도협의회\n12/6(주일)|각 실행위원회\n12/6(주일)|순모임(올해 공식 모임 종강)'],
+['month','섬김이 월','t','11'],
+['us1','안내섬김이 1부','t','홍길동 김철수 이영희'],
+['us2','안내섬김이 2부','t','홍길동 김철수 이영희 박민수 최지원'],
+['of1','봉헌섬김이 1부','t','홍길동'],
+['of2','봉헌섬김이 2부','t','김철수'],
+['spDate','주일기도 날짜','t','11/29'],
+['sp1','주일기도 1부','t','홍길동'],
+['sp2','주일기도 2부','t','김철수'],
+['wdDate','수요기도 날짜','t','12/2'],
+['wd','수요기도','t','홍길동'],
+['smile','스마일 캠페인 (한 줄 = 한 문단)','a','“항상 기뻐하라!”\n“Smile, God is with you!”\n(스마일, 하나님이 함께하십니다!)\n핵심: 감정이 따르지 않더라도 말씀에 순종하여 먼저 미소 짓는, 의지를 드리는 고백의 훈련.\n*실행\n예배 전 3초 묵상: 예배 시작 전, 옆 사람과 눈을 맞추고 "하나님 때문에 행복합니다"라고 고백하며 미소 나누기.\n*스마일 미션: 매주 미션 부여.\n(예: 이번 주는 만나는 사람 5명에게 먼저 치아를 보이며 웃기, 하루에 3번 거울을 보며 \'하나님의 자녀\'라고 선포하며 웃기).'],
+['tithe','십일조','a','홍길동 김철수 (이영희 박민수) 최지원'],
+['thank','감사','a','홍길동 김철수 이영희 박민수'],
+['bday','생일','t','홍길동'],
+['bapt','세례','t','김철수'],
+['build','건축','t','홍길동 김철수'],
+['evang','전도','t','홍길동 김철수'],
+['over','해외선교','a','(홍길동 김철수) 이영희 박민수'],
+['total','건축헌금 현재 입금액(원)','t','0'],
+['#','4면 · 알림 (한 줄 = 한 항목, "제목|내용", *로 시작하면 보충 줄)'],
+['n1','예배','a','오늘은 ‘왕이신 그리스도 주일’입니다(교회력 색상: 흰색).\n오후 2시에 ‘3부예배’가 있습니다. 청년이 주관하며 온 교우가 함께하는 예배입니다.\n*예배 후 순모임이 있습니다.\n다음 주일(11/29)은 ‘대림절 첫 번째 주일’입니다.\n다음 주일에 ○○○·○○○ 선교사 부부 및 필리핀의 사역자·리더들의 교회 방문이 있습니다. 2부예배를 함께 드리고, 오후예배(2시) 때는 특별 순서도 맡을 예정입니다.'],
+['n2','알림','a','각 기관 총회|기관별로 오늘 또는 다음 주일 2부예배 후, 각 장소.\n2027년 기관 명단|게시판 참조.\n*현 임원단은 교역자실에서 A4크기로 수령 가능.\n50주년 기념 감사예배 및 항존직 임직식(예고)|12월 13일(주일) 오후 4시, 본당(3층).\n사역권사 예정자 담임목사 만남|오늘 2부예배 후, 목양실(2층).\n*○○○·○○○ 권사.\n*부득이한 경우, 1부예배 후 방문 가능.\n클래식프로포즈 기념선물 증정|행사 당일 수령하지 못한 성도를 대상으로 지급합니다.\n*가정당 1개(청소년 이상 자녀가 있다면 1개 추가), 수령 위치는 광고 시간에 안내.\n수요다락방 책거리|이번 수요일, ‘야곱’ 본문 마친 기념으로 간단한 다과를 나눕니다.\n*사무엘상 진도는 그대로 나갑니다.\n*11/25(수) 오후 7:20, 1층(필요하면 2층 변경).\n전도특공대 종강 안내|11/26(목) 낮 12시 종강 기념 점심 식사 후 전도 진행합니다.\n성미 헌물|○○○ 집사·○○○ 장로, ○○○ 집사·○○○ 집사.\n*주님 기쁘게 받으심 믿습니다.'],
+['n3','정기모임','a','기관장회의(변경)|오늘 2부예배 후, 본당(3층)\n임직자 훈련|오후 1시 40분, 온유실(5층).\n*제자훈련 제11과.\n순 모임|3부예배 후, 각 장소.\n주중 모임|*중보기도모임 (화)오전 11시, 비전홀(2층). *전도특공대 (목)낮 12시, 비전홀. *수요다락방 오후 7:20, 만나홀(1층). *금요기도회 오후 8:30, 본당(3층).']
+];
+const KEY='jubo-v1';
+const def={};F.forEach(f=>{if(f[0]!='#')def[f[0]]=f[3]});
+let S={...def};
+try{const j=localStorage.getItem(KEY);if(j)S={...def,...JSON.parse(j)}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const h=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const br=s=>h(s).replace(/\n/g,'<br>');
+const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const DK='일월화수목금토';
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const md=d=>(d.getMonth()+1)+'/'+d.getDate();
+
+// ---- 1면
+function p1(){
+  const D=new Date(S.date+'T00:00:00');
+  const y=D.getFullYear(),dow=new Date(y,0,1).getDay(),first=1+(7-dow)%7;
+  const doy=Math.round((D-new Date(y,0,1))/864e5)+1;
+  const no=Math.floor((doy-first)/7)+1;
+  const rows=[
+   ['예배로 부름','·',h(S.call)],
+   ['경배찬양','↑',h(S.praise1)],
+   ['죄의 고백','↑','인도자 &amp; 다같이'],
+   ['속죄의 말씀','↑',h(S.atone)],
+   ['영광송','↑',h(S.gloria)],
+   ['기도','·','(1부)'+h(S.pray1)+'<br>(2부)'+h(S.pray2)],
+   ['하나님 말씀','·','<b>'+h(S.word)+'</b> ('+h(S.wordPage)+')'],
+   ['찬양','·','(2부)'+h(S.choir)],
+   ['설교','·','<b>'+h(S.title)+'</b>'],
+   ['감사찬양','·',h(S.thanks)],
+   ['봉헌','↑',h(S.offer)],
+   ['교회소식','·','인도자'],
+   ['성도의 교제','↑','다같이'],
+   ['신앙고백','↑','사도신경'],
+   ['소망의 찬양','↑',h(S.hope)],
+   ['축도','↑','설교자']
+  ].map(r=>`<div class="r"><span class="lj">${[...r[0].replace(/\s/g,'')].map(c=>`<span>${c}</span>`).join('')}</span><span class="m">${r[1]}</span><span class="v">${r[2]}</span></div>`).join('');
+  const bx=(t,tm,b)=>`<div class="bx"><div class="bt"><b>${t}</b><span>${tm}</span></div>${b}</div>`;
+  return `<section class="pg">
+  <div class="no">제 ${y-1976}권 ${no}호 ${y}. ${D.getMonth()+1}. ${D.getDate()}.</div>
+  <div class="top">상단 표지 영역 (인쇄 시 비어 있음)</div>
+  <div class="cols"><div>
+    <div class="sun">${h(S.sun)}</div>
+    <div class="tm"><span>오전 9시</span></div>
+    <div class="tm"><span>오전 11시</span><span>인도 및 설교 / ${h(S.preacher)}</span></div>
+    ${rows}
+    <div style="margin-top:6px"><b>*다음 주 말씀</b> &nbsp;${h(S.nextWord)}</div>
+  </div><div>
+    ${bx('주일3부예배','오후 2시',`<div>*${h(S.s3note)}<br>${h(S.s3text)}<br><b>${h(S.s3title)}</b><br>(${h(S.s3who)})</div>`)}
+    ${bx('수요다락방','오후 7:20',`<div><b>기도</b> ${h(S.wePray)}<br>${h(S.weText)}<br><b>${h(S.weSong)}</b><br><b>인도</b> ${h(S.weLead)}</div>`)}
+    ${bx('금요기도회','오후 8:30',`<div><b>찬양인도</b> ${h(S.fiPraise)}<br>${h(S.fiText)}<br><b>${h(S.fiTitle)}</b><br>(${h(S.fiLead)})</div>`)}
+    ${bx('새벽기도회','오전 5:30(영상병행)','')}
+    <div>*본문은 제2면 참조.</div>
+  </div></div></section>`;
+}
+
+// ---- 2면
+function p2(){
+  const D=new Date(S.date+'T00:00:00'),med=lines(S.med),bb=lines(S.bible);
+  const mh=[1,2,3,4,5,6].map(i=>{const d=add(D,i);return `<td>${md(d)}(${DK[d.getDay()]})</td>`}).join('');
+  const mb=[0,1,2,3,4,5].map(i=>`<td>${h(med[i]||'')}</td>`).join('');
+  const bh=[0,1,2,3,4,5,6,7].map(i=>{const d=add(D,i);return `<td>${md(d)}(${i%7==0?'주':DK[d.getDay()]})</td>`}).join('');
+  const bd=[0,1,2,3,4,5,6,7].map(i=>`<td>${h(bb[i]||'')}</td>`).join('');
+  const pr=[['매일','교우(새가족, 장기결석, 건강, 재정, 관계, 고시, 취업, 결혼, 임태 등), <b>별그대</b>(전도).'],
+   ['월','교회들의 교제/ 남인천교회의 순(순장, 순원, 모임)/ 이웃, 지역 사회.'],
+   ['화','교회들의 예배 · 기도/ 남인천교회의 예배, 목회자, 찬양대, 예배 섬김이/ 청년 세대'],
+   ['수','교회들의 교육 · 훈련/ 남인천교회의 교육(교사, 학생, 가정), 훈련/ 나라, 지도자들.'],
+   ['목','교회들의 선교/ 남인천교회의 전도/ 파송선교사, 후원선교사, 개척교회, 기독교 기관'],
+   ['금','교회들의 봉사/ 남인천교회 일꾼, 선교회/ 북한, 압제받는 이, 전쟁 · 재해 피해자.']
+  ].map(r=>`<tr><td style="width:2.6em">${r[0]}</td><td class="lf">${r[1]}</td></tr>`).join('');
+  return `<section class="pg">
+  <div class="hd"><b>말씀</b>묵상(새벽기도회)</div>
+  <table><tr>${mh}</tr><tr>${mb}</tr></table>
+  <div style="margin:3.52mm 0 2.11mm"><span class="hd" style="margin:0 12px 0 0">주간 <b>기도제목</b></span><b>*${h(S.theme)}</b></div>
+  <table>${pr}</table>
+  <div class="hd" style="margin-top:5.64mm"><b>말씀으로 대화</b> 나누기</div>
+  <div>□ ${h(S.readLine)}의 말씀을 큰 소리로 읽습니다</div>
+  <div class="q">1. 말씀을 읽고 (설교를 들으며) 생각난 것 한 가지를 적어 보세요.</div>
+  <div class="q">2. 목자의 질문 / ${h(S.q2)}</div>
+  <div class="q">3. 오늘 내가 발견한 하나님은? (하나님의 성품, 명령, 의도, 감정)</div>
+  <div class="q" style="margin-bottom:8.46mm">4. 한 주 동안 꼭 행동으로 실천하고 싶은 한 가지가 있다면 무엇입니까?</div>
+  <table><tr><td rowspan="2" style="width:2.4em">성경<br>통독</td>${bh}</tr><tr>${bd}</tr></table>
+  <div class="rd"><b style="font-weight:400">새길 말씀 / ${h(S.verseRef)}</b><br>${br(S.verse)}</div>
+  </section>`;
+}
+
+// ---- 3면
+function p3(){
+  const g=[];
+  lines(S.sched).forEach(l=>{const [d,...t]=l.split('|');const x=t.join('|').trim();const last=g[g.length-1];(last&&last.d==d.trim())?last.t.push(x):g.push({d:d.trim(),t:[x]})});
+  const sc=g.map(x=>`<div class="hl"><span style="flex:0 0 8em">${h(x.d)}</span><span>${x.t.map(h).join('<br>')}</span></div>`).join('');
+  const sm=lines(S.smile).map((l,i,a)=>{const star=l[0]=='*';return `<div style="${i==0?'text-align:center;margin-bottom:6px;font-size:8.46pt':''}">${h(l)}</div>`}).join('');
+  const hd=(t,b)=>`<div class="hd">${t} <b>${b}</b></div>`;
+  const row=(t,v)=>`<div class="rc"><b class="l">${t}</b><span class="v">${v}</span></div>`;
+  return `<section class="pg">
+  <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:4.23mm">
+   <div>${hd('교회','일정')}<div style="margin-bottom:5.64mm">${sc}</div>
+    <div style="font-size:8.81pt;margin-bottom:4px"><b>⊙ 예배 섬김이</b></div>
+    <div class="hl"><span style="flex:0 0 8em">${h(S.month)}월 안내섬김이</span><span>1부 ${h(S.us1)}<br>2부 ${h(S.us2)}</span></div>
+    <div class="hl"><span style="flex:0 0 8em">${h(S.month)}월 봉헌섬김이</span><span>1부 ${h(S.of1)} &nbsp;2부 ${h(S.of2)}</span></div>
+    <div class="hl"><span style="flex:0 0 8em">${h(S.spDate)} 주일기도</span><span>1부 ${h(S.sp1)} &nbsp;2부 ${h(S.sp2)}</span></div>
+    <div class="hl"><span style="flex:0 0 8em">${h(S.wdDate)} 수요기도</span><span>${h(S.wd)}</span></div>
+   </div>
+   <div class="sm"><div style="text-align:center;margin-bottom:6px">◎ 스마일 캠페인 ◎</div>${sm}</div>
+  </div>
+  <div class="hd" style="margin-top:8.46mm">지난주일 <b>봉헌</b></div>
+  ${row('십일조',h(S.tithe))}<div style="height:3.52mm"></div>
+  ${row('감사',h(S.thank)+(S.bday?'<br>생일/ '+h(S.bday):'')+(S.bapt?' &nbsp;&nbsp; 세례/ '+h(S.bapt):''))}<div style="height:3.52mm"></div>
+  ${row('건축',h(S.build))}<div style="height:2.11mm"></div>
+  ${row('전도',h(S.evang))}<div style="height:2.11mm"></div>
+  ${row('해외<br>선교',h(S.over))}
+  <div style="position:absolute;left:9.87mm;right:9.87mm;bottom:9.87mm;font-size:7.4pt">*건축헌금 입금 계좌는 〈○○은행 000-00-000000 ○○교회〉입니다. &nbsp;*현재 입금액 ${h(S.total)}원<br>*그 외의 모든 헌금 입금 계좌는 〈○○은행 000-00-000000 ○○교회〉입니다.</div>
+  </section>`;
+}
+
+// ---- 4면
+function p4(){
+  let n=0;
+  const grp=(label,txt)=>lines(txt).map((l,i)=>{
+    const lab=i==0?`<span class="g">${label}</span>`:'<span></span>';
+    if(l[0]=='*')return `<span></span><span></span><span class="s">${h(l)}</span>`;
+    n++;const [a,...b]=l.split('|');
+    const body=b.length?`<b>${h(a.trim())}</b> &nbsp;${h(b.join('|').trim())}`:h(l);
+    return `${lab}<span>${n}.</span><span>${body}</span>`;
+  }).join('');
+  const T=[['주일예배(1·2부)','주일 오전 9시/11시','3층'],['주일예배(3부/청년)','주일 오후 2:00','3층'],['새벽기도회','월~금 오전 5:30','3층'],['수요다락방','수 오후 7:20','1층'],['금요기도회','금 오후 8:30','3층'],['꿈틀/해나래 어린이','주일 오전 11:00','드림/비전(2층)'],['하늘지기 청소년','주일 오전 10:00','비전홀(2층)'],['포네·아가페 청년','주일 오후 2:50/1시','2층/5층']]
+   .map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  return `<section class="pg">
+  <div class="nt">${grp('예배',S.n1)}${grp('알림',S.n2)}${grp('정기<br>모임',S.n3)}</div>
+  <div style="position:absolute;right:9.87mm;bottom:9.87mm;width:64.84mm;font-size:6.34pt">
+   <div style="margin-bottom:2.82mm;line-height:1.4">○○○ 전도사(목양, 청년2부, 청소년부, 전도, 찬양팀, 교육행정)<br>○○○ 전도사(청년1부, 해나래어린이부, 미디어, 훈련행정)<br>○○○ 전도사(꿈틀어린이부)</div>
+   <table style="font-size:6.34pt"><tr style="background:#d6ecfb"><th>예배</th><th>시간</th><th>장소</th></tr>${T}</table>
+  </div></section>`;
+}
+
+const render=()=>{document.getElementById('pages').innerHTML=p1()+p2()+p3()+p4()};
+
+// ---- 입력 폼
+function build(){
+  const f=document.getElementById('form');let html='',open=false;
+  F.forEach(x=>{
+    if(x[0]=='#'){if(open)html+='</details>';html+=`<details${x[1]=='공통'?' open':''}><summary>${x[1]}</summary>`;open=true;return}
+    const id='f_'+x[0];
+    html+=`<label for="${id}">${x[1]}</label>`+(x[2]=='a'?`<textarea id="${id}" data-k="${x[0]}" rows="${Math.min(8,String(x[3]).split('\n').length+1)}"></textarea>`:`<input id="${id}" data-k="${x[0]}" type="${x[2]=='d'?'date':'text'}">`);
+  });
+  f.innerHTML=html+'</details>';
+  fill();
+  f.addEventListener('input',e=>{const k=e.target.dataset.k;if(k){S[k]=e.target.value;save();render()}});
+}
+function fill(){document.querySelectorAll('[data-k]').forEach(el=>{el.value=S[el.dataset.k]})}
+document.getElementById('pr').onclick=()=>window.print();
+document.getElementById('rs').onclick=()=>{if(confirm('입력한 내용을 모두 지우고 예시 내용으로 되돌릴까요?')){S={...def};save();fill();render()}};
+build();render();
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@
 <aside id="side">
 <h1>주보 입력</h1>
 <p>입력하면 오른쪽 주보에 바로 반영돼요. 내용은 이 브라우저에 자동 저장됩니다.</p>
-<div class="bar"><button id="pr">인쇄 / PDF</button><button class="g" id="rs">예시로 초기화</button></div>
+<div class="bar"><button id="bk" title="A4 가로 2장: 바깥 4·1면 / 안쪽 2·3면 (양면 인쇄 시 '짧은 쪽으로 넘김')">A4 접지 인쇄</button><button class="g" id="pr" title="A5 한 장에 한 면씩">A5 낱장</button><button class="g" id="rs">예시로 초기화</button></div>
 <div id="warn"></div>
 <div id="form"></div>
 </aside>
@@ -264,6 +264,17 @@ function build(){
 function fill(){document.querySelectorAll('[data-k]').forEach(el=>{el.value=S[el.dataset.k]});document.querySelectorAll('[data-t]').forEach(el=>{el.checked=S[el.dataset.t]!==false;sync(el)})}
 function sync(el){const f=el.closest('label').nextElementSibling;if(f)f.disabled=!el.checked}
 document.getElementById('pr').onclick=()=>window.print();
+// A4 접지 인쇄: 접었을 때 순서가 맞도록 [4|1] (바깥), [2|3] (안쪽) 으로 묶어서 A4 가로로 인쇄
+document.getElementById('bk').onclick=()=>{
+  const box=document.getElementById('pages'),pg=[...box.querySelectorAll('.pg')];
+  const sheet=(a,b)=>{const s=document.createElement('div');s.className='sheet';s.append(a,b);return s};
+  box.replaceChildren(sheet(pg[3],pg[0]),sheet(pg[1],pg[2]));
+  const st=document.createElement('style');st.textContent='@media print{@page{size:A4 landscape;margin:0}}';
+  document.head.appendChild(st);
+  const done=()=>{window.removeEventListener('afterprint',done);st.remove();render()};
+  window.addEventListener('afterprint',done);
+  window.print();
+};
 document.getElementById('rs').onclick=()=>{if(confirm('입력한 내용을 모두 지우고 예시 내용으로 되돌릴까요?')){S={...def};save();fill();render()}};
 build();render();
 const msg=t=>{const m=document.getElementById('img-msg');if(m)m.textContent=t};

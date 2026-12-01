@@ -57,6 +57,12 @@ textarea:disabled,input:disabled{opacity:.45}
 .top img{width:100%;height:100%;object-fit:cover;display:block}
 .top.has{border:0}
 .row2{display:flex;gap:6px;margin-top:6px}
+.bar{flex-wrap:wrap}
+
+/* A4 접지 인쇄용 묶음 (인쇄하는 동안만 만들어짐) */
+.sheet{display:flex;justify-content:center;width:297mm;height:210mm;overflow:hidden}
+.sheet .pg{margin:0;box-shadow:none;page-break-after:auto;break-after:auto}
+@media print{.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}}
 
 /* 넘침 경고 (화면에서만 보이고 인쇄에는 안 나옴) */
 #warn{display:none;margin:0 0 8px;padding:6px 8px;border-radius:6px;background:#fde8e8;color:#b42318;font-size:12px}

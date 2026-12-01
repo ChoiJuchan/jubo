@@ -14,16 +14,20 @@
 <h1>주보 입력</h1>
 <p>입력하면 오른쪽 주보에 바로 반영돼요. 내용은 이 브라우저에 자동 저장됩니다.</p>
 <div class="bar"><button id="pr">인쇄 / PDF</button><button class="g" id="rs">예시로 초기화</button></div>
+<div id="warn"></div>
 <div id="form"></div>
 </aside>
 <main id="view"><div id="pages"></div></main>
 </div>
 <script>
 // ---- 입력 항목: [키, 이름, 종류(t 한 줄 / a 여러 줄 / d 날짜), 기본값]  '#'는 구역 제목
+const DUMMY='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="400" viewBox="0 0 1400 400"><rect width="1400" height="400" fill="#dbe8f5"/><rect x="40" y="40" width="1320" height="320" fill="none" stroke="#8fb0d4" stroke-width="4" stroke-dasharray="16 12"/><text x="700" y="190" text-anchor="middle" font-family="sans-serif" font-size="64" fill="#35577d">메인 이미지</text><text x="700" y="260" text-anchor="middle" font-family="sans-serif" font-size="36" fill="#5a7ca3">교회 표어 · 상단 이미지 영역</text></svg>');
 const F=[
 ['#','공통'],
 ['date','주일 날짜','d','2026-11-22'],
 ['sun','주일 명칭','t','왕이신 그리스도 주일'],
+['#','1면 · 상단 이미지'],
+['topImg','상단 이미지','i',DUMMY],
 ['#','1면 · 주일예배 순서'],
 ['preacher','인도 및 설교','t','○○○ 목사'],
 ['call','예배로 부름','t','시편 29:1~2, 11 | 송영'],
@@ -74,13 +78,13 @@ const F=[
 ['wdDate','수요기도 날짜','t','12/2'],
 ['wd','수요기도','t','홍길동'],
 ['smile','스마일 캠페인 (한 줄 = 한 문단)','a','“항상 기뻐하라!”\n“Smile, God is with you!”\n(스마일, 하나님이 함께하십니다!)\n핵심: 감정이 따르지 않더라도 말씀에 순종하여 먼저 미소 짓는, 의지를 드리는 고백의 훈련.\n*실행\n예배 전 3초 묵상: 예배 시작 전, 옆 사람과 눈을 맞추고 "하나님 때문에 행복합니다"라고 고백하며 미소 나누기.\n*스마일 미션: 매주 미션 부여.\n(예: 이번 주는 만나는 사람 5명에게 먼저 치아를 보이며 웃기, 하루에 3번 거울을 보며 \'하나님의 자녀\'라고 선포하며 웃기).'],
-['tithe','십일조','a','홍길동 김철수 (이영희 박민수) 최지원'],
-['thank','감사','a','홍길동 김철수 이영희 박민수'],
+['tithe','십일조','a','홍길동 김철수 (이영희 박민수) 최지원','on_tithe'],
+['thank','감사','a','홍길동 김철수 이영희 박민수','on_thank'],
 ['bday','생일','t','홍길동'],
 ['bapt','세례','t','김철수'],
-['build','건축','t','홍길동 김철수'],
-['evang','전도','t','홍길동 김철수'],
-['over','해외선교','a','(홍길동 김철수) 이영희 박민수'],
+['build','건축','t','홍길동 김철수','on_build'],
+['evang','전도','t','홍길동 김철수','on_evang'],
+['over','해외선교','a','(홍길동 김철수) 이영희 박민수','on_over'],
 ['total','건축헌금 현재 입금액(원)','t','0'],
 ['#','4면 · 알림 (한 줄 = 한 항목, "제목|내용", *로 시작하면 보충 줄)'],
 ['n1','예배','a','오늘은 ‘왕이신 그리스도 주일’입니다(교회력 색상: 흰색).\n오후 2시에 ‘3부예배’가 있습니다. 청년이 주관하며 온 교우가 함께하는 예배입니다.\n*예배 후 순모임이 있습니다.\n다음 주일(11/29)은 ‘대림절 첫 번째 주일’입니다.\n다음 주일에 ○○○·○○○ 선교사 부부 및 필리핀의 사역자·리더들의 교회 방문이 있습니다. 2부예배를 함께 드리고, 오후예배(2시) 때는 특별 순서도 맡을 예정입니다.'],
@@ -88,7 +92,7 @@ const F=[
 ['n3','정기모임','a','기관장회의(변경)|오늘 2부예배 후, 본당(3층)\n임직자 훈련|오후 1시 40분, 온유실(5층).\n*제자훈련 제11과.\n순 모임|3부예배 후, 각 장소.\n주중 모임|*중보기도모임 (화)오전 11시, 비전홀(2층). *전도특공대 (목)낮 12시, 비전홀. *수요다락방 오후 7:20, 만나홀(1층). *금요기도회 오후 8:30, 본당(3층).']
 ];
 const KEY='jubo-v1';
-const def={};F.forEach(f=>{if(f[0]!='#')def[f[0]]=f[3]});
+const def={};F.forEach(f=>{if(f[0]!='#'){def[f[0]]=f[3];if(f[4])def[f[4]]=true}});
 let S={...def};
 try{const j=localStorage.getItem(KEY);if(j)S={...def,...JSON.parse(j)}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -99,10 +103,12 @@ const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const DK='일월화수목금토';
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const md=d=>(d.getMonth()+1)+'/'+d.getDate();
+// 주일 날짜: 비었거나 잘못된 값이면 오늘 날짜로 대신 계산
+const sd=()=>{const d=new Date(S.date+'T00:00:00');if(!isNaN(d))return d;const t=new Date();t.setHours(0,0,0,0);return t};
 
 // ---- 1면
 function p1(){
-  const D=new Date(S.date+'T00:00:00');
+  const D=sd();
   const y=D.getFullYear(),dow=new Date(y,0,1).getDay(),first=1+(7-dow)%7;
   const doy=Math.round((D-new Date(y,0,1))/864e5)+1;
   const no=Math.floor((doy-first)/7)+1;
@@ -127,7 +133,7 @@ function p1(){
   const bx=(t,tm,b)=>`<div class="bx"><div class="bt"><b>${t}</b><span>${tm}</span></div>${b}</div>`;
   return `<section class="pg">
   <div class="no">제 ${y-1976}권 ${no}호 ${y}. ${D.getMonth()+1}. ${D.getDate()}.</div>
-  <div class="top">상단 표지 영역 (인쇄 시 비어 있음)</div>
+  <div class="top${S.topImg?' has':''}">${S.topImg?`<img src="${S.topImg}" alt="">`:'<span>상단 이미지 영역 (이미지 없음)</span>'}</div>
   <div class="cols"><div>
     <div class="sun">${h(S.sun)}</div>
     <div class="tm"><span>오전 9시</span></div>
@@ -145,7 +151,7 @@ function p1(){
 
 // ---- 2면
 function p2(){
-  const D=new Date(S.date+'T00:00:00'),med=lines(S.med),bb=lines(S.bible);
+  const D=sd(),med=lines(S.med),bb=lines(S.bible);
   const mh=[1,2,3,4,5,6].map(i=>{const d=add(D,i);return `<td>${md(d)}(${DK[d.getDay()]})</td>`}).join('');
   const mb=[0,1,2,3,4,5].map(i=>`<td>${h(med[i]||'')}</td>`).join('');
   const bh=[0,1,2,3,4,5,6,7].map(i=>{const d=add(D,i);return `<td>${md(d)}(${i%7==0?'주':DK[d.getDay()]})</td>`}).join('');
@@ -181,6 +187,8 @@ function p3(){
   const sm=lines(S.smile).map((l,i,a)=>{const star=l[0]=='*';return `<div style="${i==0?'text-align:center;margin-bottom:6px;font-size:8.46pt':''}">${h(l)}</div>`}).join('');
   const hd=(t,b)=>`<div class="hd">${t} <b>${b}</b></div>`;
   const row=(t,v)=>`<div class="rc"><b class="l">${t}</b><span class="v">${v}</span></div>`;
+  const items=[['on_tithe','십일조',()=>h(S.tithe)],['on_thank','감사',()=>h(S.thank)+(S.bday?'<br>생일/ '+h(S.bday):'')+(S.bapt?' &nbsp;&nbsp; 세례/ '+h(S.bapt):'')],['on_build','건축',()=>h(S.build)],['on_evang','전도',()=>h(S.evang)],['on_over','해외<br>선교',()=>h(S.over)]];
+  const off=items.filter(r=>S[r[0]]!==false).map(r=>row(r[1],r[2]())).join('<div style="height:3.5mm"></div>');
   return `<section class="pg">
   <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:4.23mm">
    <div>${hd('교회','일정')}<div style="margin-bottom:5.64mm">${sc}</div>
@@ -193,11 +201,7 @@ function p3(){
    <div class="sm"><div style="text-align:center;margin-bottom:6px">◎ 스마일 캠페인 ◎</div>${sm}</div>
   </div>
   <div class="hd" style="margin-top:8.46mm">지난주일 <b>봉헌</b></div>
-  ${row('십일조',h(S.tithe))}<div style="height:3.52mm"></div>
-  ${row('감사',h(S.thank)+(S.bday?'<br>생일/ '+h(S.bday):'')+(S.bapt?' &nbsp;&nbsp; 세례/ '+h(S.bapt):''))}<div style="height:3.52mm"></div>
-  ${row('건축',h(S.build))}<div style="height:2.11mm"></div>
-  ${row('전도',h(S.evang))}<div style="height:2.11mm"></div>
-  ${row('해외<br>선교',h(S.over))}
+  ${off}
   <div style="position:absolute;left:9.87mm;right:9.87mm;bottom:9.87mm;font-size:7.4pt">*건축헌금 입금 계좌는 〈○○은행 000-00-000000 ○○교회〉입니다. &nbsp;*현재 입금액 ${h(S.total)}원<br>*그 외의 모든 헌금 입금 계좌는 〈○○은행 000-00-000000 ○○교회〉입니다.</div>
   </section>`;
 }
@@ -222,7 +226,27 @@ function p4(){
   </div></section>`;
 }
 
-const render=()=>{document.getElementById('pages').innerHTML=p1()+p2()+p3()+p4()};
+const render=()=>{document.getElementById('pages').innerHTML=p1()+p2()+p3()+p4();checkOver()};
+
+// ---- 넘침 검사: 본문이 아래 여백이나 바닥에 고정된 안내(계좌·시간표)를 침범하면 경고
+function checkOver(){
+  const bad=[];
+  document.querySelectorAll('.pg').forEach((pg,i)=>{
+    const r=pg.getBoundingClientRect(),k=r.height/pg.offsetHeight||1; // 화면 확대(zoom) 보정
+    let limit=r.bottom-parseFloat(getComputedStyle(pg).paddingBottom)*k;
+    const flow=[];
+    [...pg.children].forEach(c=>{if(getComputedStyle(c).position=='absolute')limit=Math.min(limit,c.getBoundingClientRect().top);else flow.push(c)});
+    const bottom=Math.max(0,...flow.map(c=>c.getBoundingClientRect().bottom));
+    const over=bottom>limit+1;
+    pg.classList.toggle('over',over);
+    if(over)bad.push((i+1)+'면');
+  });
+  const w=document.getElementById('warn');
+  w.textContent=bad.length?'⚠ '+bad.join(', ')+'에 내용이 넘쳐요. 글을 줄여 주세요.':'';
+  w.classList.toggle('on',bad.length>0);
+}
+// 웹폰트가 늦게 적용되면 줄바꿈이 달라지므로 한 번 더 검사
+if(document.fonts)document.fonts.ready.then(checkOver);
 
 // ---- 입력 폼
 function build(){
@@ -230,16 +254,22 @@ function build(){
   F.forEach(x=>{
     if(x[0]=='#'){if(open)html+='</details>';html+=`<details${x[1]=='공통'?' open':''}><summary>${x[1]}</summary>`;open=true;return}
     const id='f_'+x[0];
-    html+=`<label for="${id}">${x[1]}</label>`+(x[2]=='a'?`<textarea id="${id}" data-k="${x[0]}" rows="${Math.min(8,String(x[3]).split('\n').length+1)}"></textarea>`:`<input id="${id}" data-k="${x[0]}" type="${x[2]=='d'?'date':'text'}">`);
+    if(x[2]=='i'){html+=`<label for="${id}">${x[1]} 넣기 / 바꾸기</label><input id="${id}" type="file" accept="image/*"><div class="row2"><button type="button" class="g" id="img-del">삭제</button><button type="button" class="g" id="img-reset">기본 이미지로</button></div><small id="img-msg"></small>`;return}
+    html+=(x[4]?`<label class="tg"><input type="checkbox" data-t="${x[4]}"> ${x[1]} 포함</label>`:`<label for="${id}">${x[1]}</label>`)+(x[2]=='a'?`<textarea id="${id}" data-k="${x[0]}" rows="${Math.min(8,String(x[3]).split('\n').length+1)}"></textarea>`:`<input id="${id}" data-k="${x[0]}" type="${x[2]=='d'?'date':'text'}">`);
   });
   f.innerHTML=html+'</details>';
   fill();
-  f.addEventListener('input',e=>{const k=e.target.dataset.k;if(k){S[k]=e.target.value;save();render()}});
+  f.addEventListener('input',e=>{const t=e.target.dataset.t,k=e.target.dataset.k;if(t){S[t]=e.target.checked;sync(e.target)}else if(k){if(k=='date'&&!e.target.value)return;S[k]=e.target.value}else return;save();render()});
 }
-function fill(){document.querySelectorAll('[data-k]').forEach(el=>{el.value=S[el.dataset.k]})}
+function fill(){document.querySelectorAll('[data-k]').forEach(el=>{el.value=S[el.dataset.k]});document.querySelectorAll('[data-t]').forEach(el=>{el.checked=S[el.dataset.t]!==false;sync(el)})}
+function sync(el){const f=el.closest('label').nextElementSibling;if(f)f.disabled=!el.checked}
 document.getElementById('pr').onclick=()=>window.print();
 document.getElementById('rs').onclick=()=>{if(confirm('입력한 내용을 모두 지우고 예시 내용으로 되돌릴까요?')){S={...def};save();fill();render()}};
 build();render();
+const msg=t=>{const m=document.getElementById('img-msg');if(m)m.textContent=t};
+document.getElementById('f_topImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(1600,im.width),h=Math.round(im.height*w/im.width),cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);S.topImg=cv.toDataURL('image/jpeg',.88);save();render();msg('이미지를 넣었어요. (원본 '+im.width+'×'+im.height+')');e.target.value=''};im.onerror=()=>msg('이미지를 읽지 못했어요.');im.src=r.result};r.readAsDataURL(f)});
+document.getElementById('img-del').onclick=()=>{S.topImg='';save();render();msg('이미지를 삭제했어요.')};
+document.getElementById('img-reset').onclick=()=>{S.topImg=DUMMY;save();render();msg('')};
 </script>
 </body>
 </html>
